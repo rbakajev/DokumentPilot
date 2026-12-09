@@ -1,0 +1,70 @@
+﻿services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?required}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  broker:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    volumes:
+      - broker:/data
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_started
+    ports:
+      - "127.0.0.1:38000:8000"
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: ${DB_PASSWORD:?required}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET:?required}
+      PAPERLESS_ADMIN_USER: ${ADMIN_USER:?required}
+      PAPERLESS_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?required}
+      PAPERLESS_ADMIN_MAIL: admin@dokumentpilot.local
+      PAPERLESS_TIME_ZONE: Europe/Berlin
+      PAPERLESS_OCR_LANGUAGE: ${OCR_LANGUAGE:-deu+rus+eng}
+      PAPERLESS_CONSUMER_POLLING: "10"
+      PAPERLESS_TASK_WORKERS: "1"
+      PAPERLESS_THREADS_PER_WORKER: "1"
+    volumes:
+      - paperless_data:/usr/src/paperless/data
+      - paperless_media:/usr/src/paperless/media
+      - ./consume:/usr/src/paperless/consume
+      - ./export:/usr/src/paperless/export
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:35678:5678"
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_KEY:?required}
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: Europe/Berlin
+      TZ: Europe/Berlin
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:35678/}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/templates
+volumes:
+  db:
+  broker:
+  paperless_data:
+  paperless_media:
+  n8n_data:

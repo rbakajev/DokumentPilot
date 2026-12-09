@@ -1,0 +1,12 @@
+# DokumentPilot Installer V0.1 — LAB
+Экспериментальная сборка для Windows 11 с уже запущенным Docker Desktop (Linux containers). Не устанавливает Docker или Tailscale. Не использует существующие тома и сеть. На ноутбуке с 8 ГБ RAM одновременная работа двух стеков может быть тяжёлой.
+
+1. Распакуйте ZIP в отдельную папку. В PowerShell из этой папки выполните `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`. Политика меняется только для дочернего процесса. Скрипт создаёт локальный .env с секретами; не публикуйте его.
+2. После запуска откройте http://localhost:18000 и http://localhost:15678, создайте отдельные аккаунты. Если Paperless требует создания администратора через CLI: `docker compose -p documentpilot-lab exec paperless createsuperuser`.
+3. В Paperless положите тестовый PDF в папку consume, дождитесь импорта. Настройки классификации из рабочего архива пока не перенесены.
+4. В n8n импортируйте workflows/documentpilot.json через Import from File. Создайте отдельный тестовый Telegram-бот, Gemini API credential и Header Auth (Authorization: Token <токен нового Paperless>). Назначьте их соответствующим узлам. В узле Authorize owner замените REPLACE_WITH_NUMERIC_TELEGRAM_USER_ID на свой числовой Telegram user ID; до этого сообщения блокируются. Не публикуйте до настройки доступа.
+5. Для Telegram нужен отдельный публичный HTTPS webhook, направленный на порт 15678. Не меняйте действующий Funnel. После настройки нового HTTPS URL измените WEBHOOK_URL в .env и выполните `docker compose -p documentpilot-lab up -d n8n`. N8N_SECURE_COOKIE=false предназначено только для локального LAB; перед публичным доступом настройте защищённые cookies и ограничьте доступ к редактору. Не используйте основной токен бота.
+6. Проверьте текст, голос, поиск и отправку PDF. Gemini модели взяты из предоставленного рабочего шаблона, доступность зависит от аккаунта.
+7. Остановка без удаления данных: `docker compose -p documentpilot-lab stop`. Возобновление: `docker compose -p documentpilot-lab up -d`.
+
+backup.ps1 экспортирует только архив Paperless, не всю систему. Полный backup/restore, автоматическая привязка credentials, автоматический HTTPS и перенос правил классификации — следующие задачи. Образы пока не закреплены точными версиями; перед выпуском необходимо закрепить проверенные версии. Сборка статически проверена, не запускалась в Docker/PowerShell в среде разработки.

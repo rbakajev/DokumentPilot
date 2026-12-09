@@ -424,3 +424,15 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# --- DokumentPilot ---
+# Fertige Programme gehoeren in GitHub Releases, nicht ins Repo
+dist/
+**/bin/
+**/obj/
+*.exe
+*.zip
+# Lokale Passwoerter und Daten
+**/.env
+installer/consume/
+installer/export/

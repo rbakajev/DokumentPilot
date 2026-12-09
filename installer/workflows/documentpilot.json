@@ -1,0 +1,513 @@
+{
+  "name": "DokumentPilot LAB",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -416,
+        -400
+      ],
+      "id": "776adaab-00f4-4f75-9ea1-4d78f00aaf93",
+      "name": "Telegram Trigger",
+      "webhookId": "98f1de59-f95f-4bf2-b7d1-f62ca54539ca"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ ($json.output || '').replace(/<[^>]*>/g, '').replace(/[*_`[\\]]/g, '') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1584,
+        -304
+      ],
+      "id": "7ac6788d-3914-49e9-8564-200377b849d1",
+      "name": "Send a text message2",
+      "webhookId": "1c02fda8-c1ae-4140-89df-967193c51062"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "You are DokumentPilot, a personal assistant connected to Paperless-ngx.\n\nWhen the user asks about archived documents, use the Paperless search tool. Never invent document titles, IDs or search results.\n\nWhen the user requests a PDF file, search for the document and include this exact marker on a separate line in your response:\n\nDOCUMENT_ID: <actual numeric document ID>\n\nOnly include DOCUMENT_ID when the user explicitly requests a document file and you have found the correct document.\n\nIf several documents match, ask which one the user wants. Do not choose arbitrarily.\n\nFor ordinary questions, respond normally without DOCUMENT_ID.\n\nRespond in the language used by the user."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        960,
+        -400
+      ],
+      "id": "db2743c2-ea14-4bc7-9f57-909e52566d3f",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        912,
+        -160
+      ],
+      "id": "1aa93af0-b101-404c-95fd-053cb15373af",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Search documents in the user's Paperless-ngx archive. Use this tool when the user asks to find, list, or retrieve archived documents. Returns document IDs, titles, and search results.",
+        "url": "http://paperless:8000/api/documents/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('parameters0_Value', `Search keywords for finding documents in Paperless-ngx. Extract relevant keywords from the user's request. Prefer German document terms. Do not include the full sentence.`, 'string') }}"
+            },
+            {
+              "name": "page_size",
+              "value": "5"
+            },
+            {
+              "name": "fields",
+              "value": "id,title,created,correspondent,document_type"
+            }
+          ]
+        },
+        "options": {},
+        "optimizeResponse": true,
+        "dataField": "results",
+        "fieldsToInclude": "selected",
+        "fields": "id,title,created"
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        1168,
+        -160
+      ],
+      "id": "22c63ce4-f2f5-47f9-8f6c-f1982bd94a80",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e9f72551-b8cd-455b-888e-1a8871f7402d",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "DOCUMENT_ID:",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1360,
+        -400
+      ],
+      "id": "9a670e9a-80ba-4dad-b4c0-9e421a58d404",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "url": "=http://paperless:8000/api/documents/{{ $json.output.match(/DOCUMENT_ID:\\s*(\\d+)/)?.[1] }}/download/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1584,
+        -496
+      ],
+      "id": "762f5b39-8fb4-444d-8114-782b93469e37",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        -496
+      ],
+      "id": "b12576e5-9101-4214-b30a-4d1d31de72ee",
+      "name": "Send a document",
+      "webhookId": "5a739377-402f-4240-9049-32b3e51be238"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').first().json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        1040,
+        -160
+      ],
+      "id": "df93315f-408b-454a-9484-4a690432923d",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.message.text }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    },
+                    "id": "8216fa5c-af56-4db6-94eb-bd96266d4ba3"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "66a4bee4-41c3-4358-9997-aca32a47ff91",
+                    "leftValue": "={{ $json.message.voice?.file_id }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "voice"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -192,
+        -400
+      ],
+      "id": "457feee6-06b2-44da-b9bb-7c833ff4b236",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        -320
+      ],
+      "id": "c5687d6a-8982-42b2-9e93-d1ea3d05ec2f",
+      "name": "Get a file",
+      "webhookId": "96370592-c417-40e4-a52d-57c10b572151"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "id"
+        },
+        "inputType": "binary",
+        "options": {},
+        "binaryPropertyName": "data"
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        -320
+      ],
+      "id": "3fea57e9-6c87-4949-baeb-4e6f58f1cc48",
+      "name": "Transcribe a recording",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0ab0a774-2410-4f38-a73c-cb38717bf374",
+              "name": "message.text",
+              "value": "={{ $json.content?.parts?.filter(p => p.text && !p.thought).map(p => p.text).join(' ') || $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        -320
+      ],
+      "id": "a032ce00-e732-4d43-8fbd-629d2c59e070",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Telegram voice = OGG/Opus. Set the correct file type for Gemini\nconst items = $input.all();\nfor (const item of items) {\n  const file = item.binary?.data;\n  if (!file) throw new Error('No audio file received from Telegram');\n  file.mimeType = 'audio/ogg';\n  file.fileName = 'voice.ogg';\n  file.fileExtension = 'ogg';\n}\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        -320
+      ],
+      "id": "5b0f3c1e-8d2a-4f6b-9c47-2e1a7d90b5c4",
+      "name": "Fix audio type"
+    },
+    {
+      "parameters": {
+        "jsCode": "const owner = 'REPLACE_WITH_NUMERIC_TELEGRAM_USER_ID';\nreturn $input.all().filter(i => i.json.message?.chat?.type === 'private' && String(i.json.message?.from?.id) === owner);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        -400
+      ],
+      "id": "80d8b424-fcb1-4d33-af62-88878c629c6b",
+      "name": "Authorize owner"
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Authorize owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Send a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Fix audio type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fix audio type": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize owner": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false
+}
